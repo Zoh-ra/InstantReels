@@ -57,8 +57,17 @@ content_sources (            -- provenance and licensing for every dataset
   provider text,             -- 'workbook', 'quran_foundation', ...
   provider_resource_id text, -- e.g. QF translation id '31'
   license_status text check (license_status in ('verified','pending','restricted')),
-  license_notes text, attribution_text text
+  license_notes text, attribution_text text,
+  -- migration 20261208000100 (several translations per language):
+  source_key text unique not null,   -- stable id stored in documents, e.g. 'tanzil:sv.bernstrom', 'ssfu:sv.wennerstrom-2023'
+  title, translator, edition, publisher, source_url, dataset_version text,
+  validation_status text,            -- unvalidated | auto_validated | validated
+  availability text                  -- public | restricted (allow-listed testers) | disabled
 )
+
+content_source_testers (source_id, user_id, granted_at, note)  -- allow-list of restricted sources; no client access
+can_read_content_source(source_id) -- security definer; used by the RLS of verse_translations
+verse_translation_options          -- view (security_invoker): selectable sources + `usable` for the current user
 
 content_revisions (          -- audited corrections; nothing is edited in place silently
   id bigserial, table_name text, row_key jsonb, old_value text, new_value text,

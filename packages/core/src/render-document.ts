@@ -138,6 +138,12 @@ export const RenderDocumentSchema = z
     version: z.literal(3),
     mode: z.enum(['word_by_word', 'full_verse']),
     country: z.enum(['FR', 'UK', 'SE']),
+    /**
+     * Stable key of the full-verse translation source (content_sources.source_key), e.g.
+     * 'tanzil:sv.bernstrom'. Absent in documents created before several translations per language
+     * existed: those keep the country's default translation.
+     */
+    translationSourceKey: z.string().regex(/^[a-z0-9_.:-]+$/).max(80).optional(),
     fps: z.union([z.literal(30), z.literal(60)]),
     width: z.number().int(),
     height: z.number().int(),

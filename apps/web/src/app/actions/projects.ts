@@ -3,8 +3,8 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
-import { RenderDocumentSchema, type RenderDocument } from '@instantreels/core';
-import { loadFullVerses, loadWordVerses } from '@/lib/content';
+import { RenderDocumentSchema, fullVerseNumbers, withTranslationSource, type RenderDocument } from '@instantreels/core';
+import { listTranslationOptions, loadFullVerses, loadVerseTranslations, loadWordVerses, resolveTranslationSource, type TranslationOption } from '@/lib/content';
 import { verifyDocumentText } from '@/lib/integrity';
 import { buildInitialDocument } from '@/lib/new-document';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
@@ -24,6 +24,8 @@ async function requireUser() {
 const fail = (e: unknown): { ok: false; error: string } => ({ ok: false, error: e instanceof Error ? e.message : 'Erreur inattendue' });
 
 // ───────────────────────── create ─────────────────────────
+const SourceKey = z.string().regex(/^[a-z0-9_.:-]+$/).max(80);
+
 const CreateSchema = z.object({
   title: z.string().trim().min(1).max(200),
   mode: z.enum(['word_by_word', 'full_verse']),
@@ -31,6 +33,8 @@ const CreateSchema = z.object({
   surah: z.number().int().min(1).max(114),
   verses: z.array(z.number().int().min(1)).min(1).max(300),
   bismillahIntro: z.boolean(),
+  /** full-verse only: stable translation source key; absent = the country default */
+  translationSourceKey: SourceKey.optional(),
 });
 
 export async function createProject(input: z.input<typeof CreateSchema>): Promise<ActionResult<{ id: string }>> {
@@ -39,10 +43,14 @@ export async function createProject(input: z.input<typeof CreateSchema>): Promis
     const { sb } = await requireUser();
     const verses = [...new Set(p.verses)].sort((a, b) => a - b);
     const intro = p.surah === 9 ? false : p.bismillahIntro;
-    const doc =
-      p.mode === 'word_by_word'
-        ? buildInitialDocument({ mode: p.mode, country: p.country, surah: p.surah, wordVerses: await loadWordVerses(sb, p.surah, verses), bismillahIntro: intro })
-        : buildInitialDocument({ mode: p.mode, country: p.country, surah: p.surah, fullVerses: (await loadFullVerses(sb, p.surah, verses, p.country)).verses, bismillahIntro: intro });
+    let doc: RenderDocument;
+    if (p.mode === 'word_by_word') {
+      doc = buildInitialDocument({ mode: p.mode, country: p.country, surah: p.surah, wordVerses: await loadWordVerses(sb, p.surah, verses), bismillahIntro: intro });
+    } else {
+      // the resolved key (explicit choice or country default) is stored, so the project never changes source silently
+      const full = await loadFullVerses(sb, p.surah, verses, p.country, p.translationSourceKey);
+      doc = buildInitialDocument({ mode: p.mode, country: p.country, surah: p.surah, fullVerses: full.verses, bismillahIntro: intro, translationSourceKey: full.source.key });
+    }
     const { data, error } = await sb.from('projects').insert({ title: p.title, mode: p.mode, surah_id: p.surah, country_code: p.country, document: doc }).select('id').single();
     if (error) throw new Error(error.message);
     revalidatePath('/projects');
@@ -182,17 +190,51 @@ export async function signOut(): Promise<void> {
 export type SelectionPreview = { verse: number; arabic: string; french: string; wordCount: number }[];
 
 /** Arabic + translation of the first selected verses, shown before creating the project. */
-export async function previewSelection(input: { surah: number; verses: number[]; mode: 'word_by_word' | 'full_verse'; country: 'FR' | 'UK' | 'SE' }): Promise<ActionResult<SelectionPreview>> {
+export async function previewSelection(input: { surah: number; verses: number[]; mode: 'word_by_word' | 'full_verse'; country: 'FR' | 'UK' | 'SE'; translationSourceKey?: string }): Promise<ActionResult<SelectionPreview>> {
   try {
-    const p = z.object({ surah: z.number().int().min(1).max(114), verses: z.array(z.number().int().min(1)).min(1).max(300), mode: z.enum(['word_by_word', 'full_verse']), country: z.enum(['FR', 'UK', 'SE']) }).parse(input);
+    const p = z.object({ surah: z.number().int().min(1).max(114), verses: z.array(z.number().int().min(1)).min(1).max(300), mode: z.enum(['word_by_word', 'full_verse']), country: z.enum(['FR', 'UK', 'SE']), translationSourceKey: SourceKey.optional() }).parse(input);
     const { sb } = await requireUser();
     const shown = [...new Set(p.verses)].sort((a, b) => a - b).slice(0, 6);
     if (p.mode === 'word_by_word') {
       const v = await loadWordVerses(sb, p.surah, shown);
       return { ok: true, data: v.map((x) => ({ verse: x.verse, arabic: x.words.map((w) => w.arabic).join(' '), french: x.words.map((w) => w.french).join(' · '), wordCount: x.words.length })) };
     }
-    const { verses } = await loadFullVerses(sb, p.surah, shown, p.country);
+    const { verses } = await loadFullVerses(sb, p.surah, shown, p.country, p.translationSourceKey);
     return { ok: true, data: verses.map((x) => ({ verse: x.verse, arabic: x.words.map((w) => w.arabic).join(' '), french: x.translation, wordCount: x.words.length })) };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+// ───────────────────────── translation source (full-verse mode) ─────────────────────────
+/** Options offered for a country (used by the editor; restricted sources come back with usable=false). */
+export async function translationOptions(country: 'FR' | 'UK' | 'SE'): Promise<ActionResult<TranslationOption[]>> {
+  try {
+    const { sb } = await requireUser();
+    return { ok: true, data: await listTranslationOptions(sb, z.enum(['FR', 'UK', 'SE']).parse(country)) };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/**
+ * Verbatim texts of another translation source for the verses of a full-verse document.
+ * The editor applies them with withTranslationSource (only the translation text and the source key
+ * change; scenes, timing, Arabic, media and styles are kept). Nothing is saved here: the normal
+ * autosave persists the document and the server re-verifies every text against the chosen source.
+ */
+export async function switchTranslation(doc: RenderDocument, translationSourceKey: string): Promise<ActionResult<{ key: string; translations: Record<number, string> }>> {
+  try {
+    const parsed = RenderDocumentSchema.safeParse(doc);
+    if (!parsed.success) throw new Error('Document invalide');
+    if (parsed.data.mode !== 'full_verse') throw new Error('Le choix du traducteur ne concerne que le mode versets complets');
+    const { sb } = await requireUser();
+    const source = await resolveTranslationSource(sb, parsed.data.country, SourceKey.parse(translationSourceKey));
+    const map = await loadVerseTranslations(sb, source, parsed.data.surah, fullVerseNumbers(parsed.data));
+    const next = RenderDocumentSchema.parse(withTranslationSource(parsed.data, source.key, map));
+    const problems = await verifyDocumentText(sb, next);
+    if (problems.length) throw new Error(`Texte non conforme à la source : ${problems[0]}`);
+    return { ok: true, data: { key: source.key, translations: Object.fromEntries(map) } };
   } catch (e) {
     return fail(e);
   }

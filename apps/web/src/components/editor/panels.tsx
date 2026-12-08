@@ -1,6 +1,6 @@
 'use client';
 
-import type { Dispatch } from 'react';
+import type { Dispatch, ReactNode } from 'react';
 import { Merge, Minus, Plus, RotateCcw, Scissors } from 'lucide-react';
 import { sceneEndsVerse, type RenderDocument } from '@instantreels/core';
 import { Badge } from '@/components/ui/badge';
@@ -22,18 +22,19 @@ export function SurahHeader({ doc, surahName }: { doc: RenderDocument; surahName
       <p className="text-xs text-steel">
         {doc.mode === 'word_by_word'
           ? 'Mot à mot · texte arabe et traduction du classeur du Dr Usama Nonnenmacher (non modifiables).'
-          : 'Versets complets · texte arabe du classeur et traduction du pays choisi (non modifiables).'}
+          : 'Versets complets · texte arabe du classeur et traduction du traducteur choisi (non modifiables).'}
       </p>
     </Section>
   );
 }
 
 /** Verses, pagination (mode A) or segmentation (mode B), with scene navigation. */
-export function ContentPanel({ doc, dispatch, currentScene, onSelectScene, surahName }: PanelProps & { currentScene: number; onSelectScene: (index: number) => void; surahName: string }) {
+export function ContentPanel({ doc, dispatch, currentScene, onSelectScene, surahName, translationSlot }: PanelProps & { currentScene: number; onSelectScene: (index: number) => void; surahName: string; translationSlot?: ReactNode }) {
   const introIndex = doc.scenes.findIndex((s) => s.kind === 'intro_bismillah');
   return (
     <div>
       <SurahHeader doc={doc} surahName={surahName} />
+      {translationSlot}
       <Section eyebrow="Scènes" title={doc.mode === 'word_by_word' ? 'Versets et pagination' : 'Versets et découpage'}>
         <ol className="space-y-2">
           {introIndex >= 0 && (

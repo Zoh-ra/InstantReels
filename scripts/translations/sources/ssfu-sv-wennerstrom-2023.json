@@ -1,0 +1,18 @@
+{
+  "sourceKey": "ssfu:sv.wennerstrom-2023",
+  "provider": "ssfu",
+  "providerResourceId": "sv.wennerstrom-2023",
+  "languageCode": "sv",
+  "name": "Kent Asante Wennerström — Den ädla Koranen",
+  "translator": "Kent Asante Wennerström",
+  "title": "Den ädla Koranen",
+  "edition": "E-bok 2023 i 30 delar med arabisk källtext (ISBN 978-91-85557-47-9), baserad på utgåvan 2022 (ISBN 9789185557202)",
+  "publisher": "Skandinaviska stiftelsen för utbildning (SSFU)",
+  "sourceUrl": null,
+  "datasetVersion": "pdf-sha256:da8ab6cf3e471a8a41419ce614e7cbb6d6980ce4ece9148a3373a4d8e1cde5da;extract:2",
+  "licenseStatus": "restricted",
+  "licenseNotes": "© SSFU 2023. No license or redistribution permission known. Private local testing only until written permission from SSFU and the translator. The translator states this edition was published before his final review.",
+  "attributionText": "Den ädla Koranen, övers. Kent Asante Wennerström, © SSFU 2023",
+  "validationStatus": "auto_validated",
+  "availability": "restricted"
+}

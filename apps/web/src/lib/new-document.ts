@@ -39,6 +39,7 @@ export function buildInitialDocument(input: {
   wordVerses?: WordByWordVerse[];
   fullVerses?: FullVerseSource[];
   bismillahIntro?: boolean;
+  translationSourceKey?: string;
 }): RenderDocument {
   const fps = 30;
   const drafts =
@@ -52,6 +53,7 @@ export function buildInitialDocument(input: {
     version: 3,
     mode: input.mode,
     country: input.country,
+    ...(input.mode === 'full_verse' && input.translationSourceKey ? { translationSourceKey: input.translationSourceKey } : {}),
     fps,
     width: 1080,
     height: 1920,

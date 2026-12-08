@@ -27,7 +27,9 @@
     "db:check": "tsx scripts/db/check-connection.ts",
     "import:workbook": "tsx packages/importer/src/cli/import-workbook.ts",
     "import:tanzil": "tsx packages/importer/src/cli/import-tanzil.ts",
+    "import:verse-dataset": "tsx packages/importer/src/cli/import-verse-dataset.ts",
     "db:test-import": "tsx scripts/db/test-import.ts",
+    "db:test-verse-import": "tsx scripts/db/test-verse-import.ts",
     "db:migrate": "tsx scripts/db/migrate.ts",
     "worker": "tsx apps/worker/src/service/worker.ts"
   },

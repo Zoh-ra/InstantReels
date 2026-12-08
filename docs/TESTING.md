@@ -16,6 +16,18 @@ Importer acceptance numbers (from the Phase 0 analysis): 77,429 words, 6,236 ver
 
 Pagination fixtures: verses with 1, 4, 5, 7 words and 2:282 (128 words); manual 5+2 and 3+4 splits; invariant: concatenation of scenes = verse words in order, no duplicates.
 
+## Swedish translations (2026-12-08)
+
+| Command | What it verifies |
+|---|---|
+| `npm run db:validate` | migrations on PGlite, incl. source keys, allow-list, RLS of restricted sources |
+| `npm run db:test-verse-import -- <definition.json> <dataset.json>` | import of the private dataset on PGlite: 6,236 rows, byte-identical, idempotent, tampered file refused, RLS |
+| `npx tsx scripts/db/snapshot-content.ts <out.json> [--compare <before.json>]` | read-only fingerprints (texts, projects) — prove existing data unchanged |
+| `npx tsx scripts/db/check-source-access-live.ts` | live RLS (rolled back): testers read 6,236 rows, other accounts 0, anon denied |
+| `python -I scripts/translations/verify_sv_wennerstrom_pdf.py --pdf … --verses … --out …` | imported text (exported from Supabase) vs the original PDF: verbatim order, boundaries, footnotes, hyphenation, characters |
+| `npx tsx scripts/qa/mobile-panels-check.ts [baseUrl]` | editor on 360/390 px phones, 768/834 px tablets, desktop: every control of every panel visible and never under the preview; preview collapse |
+| `npx tsx scripts/qa/swedish-translations.ts [baseUrl] [--skip-4k]` | real app + worker: selector, creation with each translator, switch, persistence, duplicate, overflow, snapshot isolation, 1080p/4K exports, failure + retry, legacy documents, FR/UK regression, restricted refusal, mobile |
+
 ## Web app checks (Phase 1)
 
 | Command | What it verifies |

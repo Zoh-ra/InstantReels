@@ -98,6 +98,17 @@ Uploads (audio, background) are now checked against the same 50 MB limit in the 
 ## D-23 Preview / export parity — Implemented
 Background brightness and blur now use the same maths in both: CSS `brightness(k)` ⇔ FFmpeg `colorchannelmixer` ×k (was an additive `eq` offset that greyed the blacks); CSS `blur(r)` ⇔ FFmpeg `gblur sigma=r·scale` (was a box blur). The Bismillah backdrop panel is measured separately from the calligraphy. Black-frame detection is informative only (a dark solid background is legitimate); a critical "every scene shows its content" check replaces it. The editor runs the worker's layout rules on every scene (`LayoutAudit`) and blocks the export with a French explanation before a job can fail.
 
+## D-24 Several full-verse translations per language — Implemented (2026-12-08)
+A full-verse document may name its translation with `translationSourceKey` (stable `content_sources.source_key`). Documents without a key (all projects created before) keep the country default (`country_profiles.translation_source_id`), so nothing changes for them; new projects store the resolved key explicitly. Swedish: Knut Bernström (`tanzil:sv.bernstrom`, default) and Kent Asante Wennerström (`ssfu:sv.wennerstrom-2023`, *Den ädla Koranen*, SSFU 2023, extracted from the PDF provided by the owner — see `docs/translations/sv-wennerstrom.md`).
+- No fallback between translators: a missing verse is an error, never replaced by another source.
+- Switching in the editor replaces only `item.translation` and the key (`withTranslationSource`); Arabic, scenes, timing, media, styles, branding and QR are kept. Overflow is reported by `LayoutAudit` (export blocked) — the text is never shortened and no setting is reset.
+- Save, export request and switch re-verify every text against the document's own source on the server; the worker renders the job's `document_snapshot` only.
+- Rights: Wennerström's distribution rights are **not confirmed** → `availability = 'restricted'`: the text is readable only by accounts listed in `content_source_testers` (enforced by RLS on `verse_translations`, not only by the UI). Other accounts see the option disabled. No attribution is rendered on videos until the rights (and their attribution terms) are confirmed. Publishing = `update content_sources set availability = 'public'` after written permission.
+- Word-by-word mode is unchanged (French workbook only; no Swedish word-by-word).
+
+## D-25 Mobile / tablet editor layout — Implemented (2026-12-08)
+Below `lg`, the preview was sticky inside the same scrolling column as the panels: sections (and focused controls) slid underneath it. Now the preview + transport form a fixed zone and the panels scroll in their own container (`#mobile-panels`); the preview can be reduced (`aria-expanded`) to give the panels more room. Hidden file inputs are out of the tab order (the visible buttons open them). Verified by `scripts/qa/mobile-panels-check.ts` (every control of every panel at 360, 390, 768, 834 px + desktop).
+
 ## D-10 Authentication — Recommended
 Supabase Auth (e-mail magic link); projects, audio and exports are private.
 

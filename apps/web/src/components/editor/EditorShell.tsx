@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
-import { AlertTriangle, ArrowLeft, Check, Clapperboard, Clock, Film, Layers, Loader2, Palette, Stamp } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Check, Clapperboard, Clock, Film, Layers, Loader2, Maximize2, Minimize2, Palette, Stamp } from 'lucide-react';
 import type { RenderDocument } from '@instantreels/core';
 import { saveProject } from '@/app/actions/projects';
 import { ReelPreview, sceneAtFrame } from '@/components/reel/ReelPreview';
@@ -18,6 +18,8 @@ import { LayoutAudit, type LayoutIssue } from './LayoutAudit';
 import { MediaPanel } from './MediaPanel';
 import { BrandPanel, ContentPanel, StylePanel, TimingPanel } from './panels';
 import { SceneTimeline, Transport } from './Timeline';
+import { TranslationSection } from './TranslationSection';
+import type { TranslationOption } from '@/lib/content';
 import { usePlayback } from './use-playback';
 
 type SaveState = 'saved' | 'dirty' | 'saving' | 'error' | 'conflict' | 'local';
@@ -28,7 +30,7 @@ export interface EditorProject {
   version: number;
 }
 
-export function EditorShell({ project, initialDoc, bismillahSvg, surahName }: { project: EditorProject | null; initialDoc: RenderDocument; bismillahSvg: string; surahName: string }) {
+export function EditorShell({ project, initialDoc, bismillahSvg, surahName, translationOptions = [] }: { project: EditorProject | null; initialDoc: RenderDocument; bismillahSvg: string; surahName: string; translationOptions?: TranslationOption[] }) {
   const [doc, rawDispatch] = useReducer(editorReducer, initialDoc);
   const [title, setTitle] = useState(project?.title ?? 'Démo — Al-Fâtiha');
   const [save, setSave] = useState<SaveState>(project ? 'saved' : 'local');
@@ -51,6 +53,7 @@ export function EditorShell({ project, initialDoc, bismillahSvg, surahName }: { 
   const { frame, playing, seek, toggle } = usePlayback(doc.totalFrames, doc.fps, audioUrl ? audioEl : undefined);
   const { index: currentScene } = sceneAtFrame(doc, frame);
   const [mobileTab, setMobileTab] = useState('content');
+  const [previewCollapsed, setPreviewCollapsed] = useState(false);
   const selectScene = (i: number) => seek(doc.scenes[i]!.startFrame);
   const markEnd = useCallback(() => {
     if (currentScene < doc.scenes.length - 1) dispatch({ type: 'boundary', index: currentScene, frame });
@@ -121,7 +124,7 @@ export function EditorShell({ project, initialDoc, bismillahSvg, surahName }: { 
   );
   const exportWarning = overflow ? 'Le texte de la scène affichée ne tient pas : réduisez la taille ou divisez la scène.' : layoutIssues.length ? `${layoutIssues.length} problème(s) de mise en page à corriger avant l’export (voir l’onglet Export).` : null;
   const panels = {
-    content: <ContentPanel doc={doc} dispatch={dispatch} currentScene={currentScene} onSelectScene={selectScene} surahName={surahName} />,
+    content: <ContentPanel doc={doc} dispatch={dispatch} currentScene={currentScene} onSelectScene={selectScene} surahName={surahName} translationSlot={project && doc.mode === 'full_verse' && translationOptions.length > 1 ? <TranslationSection doc={doc} dispatch={dispatch} options={translationOptions} layoutIssues={layoutIssues} /> : null} />,
     style: <StylePanel doc={doc} dispatch={dispatch} />,
     brand: <BrandPanel doc={doc} dispatch={dispatch} />,
     media: <MediaPanel doc={doc} dispatch={dispatch} projectId={project?.id ?? null} enabled={!!project} />,
@@ -199,24 +202,33 @@ export function EditorShell({ project, initialDoc, bismillahSvg, surahName }: { 
         {timeline(false)}
       </footer>
 
-      {/* ───────────── mobile / tablet (< lg): one scrolling column, sticky preview ───────────── */}
-      <div className="min-h-0 flex-1 overflow-y-auto lg:hidden" id="mobile-editor">
-        <div className="nebula-glow sticky top-0 z-20 flex justify-center bg-background/95 px-4 pt-3 pb-2 backdrop-blur">
-          <div style={{ height: 'min(36dvh, 520px)', aspectRatio: '9 / 16' }}>{preview('h-full')}</div>
+      {/* ───────────── mobile / tablet (< lg): fixed preview zone + separate scrolling panels ─────────────
+          The preview is NOT sticky inside the scrolling column any more: panels scroll in their own
+          container below it, so no section (or focused control) can slide underneath the preview. */}
+      <div className="flex min-h-0 flex-1 flex-col lg:hidden" id="mobile-editor">
+        <div className="nebula-glow shrink-0 border-b border-hairline bg-background px-4 pt-3 pb-1">
+          <div className="flex justify-center">
+            <div id="mobile-preview" style={{ height: previewCollapsed ? 'min(16dvh, 220px)' : 'min(32dvh, 520px)', aspectRatio: '9 / 16' }} className="transition-[height] duration-200">{preview('h-full')}</div>
+          </div>
+          <div className="flex items-center justify-center gap-1 py-1">
+            <Transport doc={doc} frame={frame} playing={playing} onToggle={toggle} onSeek={seek} currentScene={currentScene} onMarkEnd={markEnd} />
+            <Button variant="ghost" size="icon" className="size-11 shrink-0" onClick={() => setPreviewCollapsed((c) => !c)} aria-expanded={!previewCollapsed} aria-controls="mobile-preview" aria-label={previewCollapsed ? 'Agrandir l’aperçu' : 'Réduire l’aperçu'}>
+              {previewCollapsed ? <Maximize2 className="size-4" /> : <Minimize2 className="size-4" />}
+            </Button>
+          </div>
         </div>
-        <div className="flex justify-center px-2 py-2">
-          <Transport doc={doc} frame={frame} playing={playing} onToggle={toggle} onSeek={seek} currentScene={currentScene} onMarkEnd={markEnd} />
-        </div>
-        <div className="px-3 pb-2">{timeline(true)}</div>
-        <div className="border-t border-hairline bg-singularity pb-4">
-          {mobileTab === 'media' ? (
-            <>
-              {panels.media}
-              {panels.timing}
-            </>
-          ) : (
-            panels[mobileTab as keyof typeof panels]
-          )}
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" id="mobile-panels" aria-label="Réglages">
+          <div className="px-3 py-2">{timeline(true)}</div>
+          <div className="border-t border-hairline bg-singularity pb-4">
+            {mobileTab === 'media' ? (
+              <>
+                {panels.media}
+                {panels.timing}
+              </>
+            ) : (
+              panels[mobileTab as keyof typeof panels]
+            )}
+          </div>
         </div>
       </div>
       <div className="lg:hidden">
@@ -228,7 +240,7 @@ export function EditorShell({ project, initialDoc, bismillahSvg, surahName }: { 
             { id: 'brand', label: 'Marque', Icon: Stamp },
             { id: 'export', label: 'Export', Icon: Clapperboard },
           ].map(({ id, label, Icon }) => (
-            <button key={id} type="button" onClick={() => setMobileTab(id)} aria-pressed={mobileTab === id} className={cn('flex min-h-14 flex-col items-center justify-center gap-1 text-xs', mobileTab === id ? 'text-lunar-white' : 'text-steel')}>
+            <button key={id} type="button" onClick={() => { setMobileTab(id); document.getElementById('mobile-panels')?.scrollTo({ top: 0 }); }} aria-pressed={mobileTab === id} className={cn('flex min-h-14 flex-col items-center justify-center gap-1 text-xs', mobileTab === id ? 'text-lunar-white' : 'text-steel')}>
               <Icon className="size-5" aria-hidden />{label}
             </button>
           ))}

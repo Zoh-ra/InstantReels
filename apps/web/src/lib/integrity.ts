@@ -30,7 +30,8 @@ export async function verifyDocumentText(sb: SupabaseClient, doc: RenderDocument
       }
     }
   } else {
-    const { verses: db } = await loadFullVerses(sb, doc.surah, list, doc.country);
+    // the document's own source (explicit key, or the country default for older documents)
+    const { verses: db } = await loadFullVerses(sb, doc.surah, list, doc.country, doc.translationSourceKey);
     const map = new Map(db.map((v) => [v.verse, v]));
     for (const s of doc.scenes) {
       if (s.kind !== 'full_verse') continue;

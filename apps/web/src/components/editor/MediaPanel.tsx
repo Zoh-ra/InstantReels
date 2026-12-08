@@ -103,7 +103,7 @@ export function MediaPanel({ doc, dispatch, projectId, enabled }: { doc: RenderD
         {!enabled && <p className="text-sm text-steel">Connectez-vous et ouvrez un projet enregistré pour importer une récitation.</p>}
         {enabled && (
           <>
-            <input ref={audioInput} type="file" accept={AUDIO_TYPES.join(',')} className="sr-only" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0], 'audio')} />
+            <input ref={audioInput} type="file" accept={AUDIO_TYPES.join(',')} className="hidden" tabIndex={-1} aria-hidden onChange={(e) => e.target.files?.[0] && upload(e.target.files[0], 'audio')} />
             <Button variant="outline" className="w-full gap-2" disabled={busy !== null} onClick={() => audioInput.current?.click()}>
               {busy === 'audio' ? <Loader2 className="animate-spin" /> : <Upload />} Importer une récitation (MP3, WAV, M4A · max {LIMIT_MB} Mo)
             </Button>
@@ -141,7 +141,7 @@ export function MediaPanel({ doc, dispatch, projectId, enabled }: { doc: RenderD
         {bg.kind === 'solid' && <ColorField id="bg-color" label="Couleur du fond" value={bg.color} onChange={(v) => dispatch({ type: 'background', background: { kind: 'solid', color: v } })} />}
         {enabled && (
           <>
-            <input ref={videoInput} type="file" accept={VIDEO_TYPES.join(',')} className="sr-only" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0], 'video')} />
+            <input ref={videoInput} type="file" accept={VIDEO_TYPES.join(',')} className="hidden" tabIndex={-1} aria-hidden onChange={(e) => e.target.files?.[0] && upload(e.target.files[0], 'video')} />
             <Button variant="outline" className="w-full gap-2" disabled={busy !== null} onClick={() => videoInput.current?.click()}>
               {busy === 'video' ? <Loader2 className="animate-spin" /> : <Video />} Importer une vidéo d’arrière-plan (max {LIMIT_MB} Mo)
             </Button>

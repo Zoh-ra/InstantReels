@@ -9,6 +9,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
+import type { TranslationOption } from '@/lib/content';
+import { TranslationPicker } from './TranslationPicker';
 import { cn } from '@/lib/utils';
 
 type Surah = { id: number; verseCount: number; nameArabic: string | null; nameTransliterated: string | null; nameEnglish: string | null };
@@ -30,10 +32,12 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
   );
 }
 
-export function NewProjectWizard({ surahs, translations }: { surahs: Surah[]; translations: Record<Country, string | null> }) {
+export function NewProjectWizard({ surahs, translations }: { surahs: Surah[]; translations: Record<Country, TranslationOption[]> }) {
   const router = useRouter();
   const [mode, setMode] = useState<'word_by_word' | 'full_verse'>('word_by_word');
   const [country, setCountry] = useState<Country>('FR');
+  // explicit translator choice per country; absent = the country default (listed first)
+  const [sourceChoice, setSourceChoice] = useState<Partial<Record<Country, string>>>({});
   const [query, setQuery] = useState('');
   const [surah, setSurah] = useState<Surah | null>(null);
   const [from, setFrom] = useState(1);
@@ -60,15 +64,19 @@ export function NewProjectWizard({ surahs, translations }: { surahs: Surah[]; tr
     return Array.from({ length: b - a + 1 }, (_, i) => a + i);
   }, [surah, individual, picked, from, to]);
 
-  const fullVerseUnavailable = mode === 'full_verse' && !translations[country];
+  const countryOptions = translations[country];
+  const defaultOption = countryOptions.find((o) => o.isDefault && o.usable) ?? countryOptions.find((o) => o.usable) ?? null;
+  const chosen = countryOptions.find((o) => o.key === sourceChoice[country] && o.usable) ?? defaultOption;
+  const sourceKey = mode === 'full_verse' ? (chosen?.key ?? null) : null;
+  const fullVerseUnavailable = mode === 'full_verse' && !chosen;
   const tooMany = verses.length > MAX_VERSES;
 
-  const selectionKey = surah && verses.length > 0 && !fullVerseUnavailable ? `${surah.id}|${mode}|${country}|${verses.slice(0, 6).join(',')}` : null;
+  const selectionKey = surah && verses.length > 0 && !fullVerseUnavailable ? `${surah.id}|${mode}|${country}|${sourceKey ?? ''}|${verses.slice(0, 6).join(',')}` : null;
   const preview = selectionKey && previewState?.key === selectionKey ? previewState.data : null;
   useEffect(() => {
     if (!selectionKey || !surah) return;
     const t = setTimeout(async () => {
-      const r = await previewSelection({ surah: surah.id, verses: verses.slice(0, MAX_VERSES), mode, country });
+      const r = await previewSelection({ surah: surah.id, verses: verses.slice(0, MAX_VERSES), mode, country, ...(sourceKey ? { translationSourceKey: sourceKey } : {}) });
       if (r.ok) setPreviewState({ key: selectionKey, data: r.data });
     }, 350);
     return () => clearTimeout(t);
@@ -88,7 +96,7 @@ export function NewProjectWizard({ surahs, translations }: { surahs: Surah[]; tr
     if (!surah) return;
     setError(null);
     start(async () => {
-      const r = await createProject({ title: title || `Sourate ${surah.id}`, mode, country, surah: surah.id, verses, bismillahIntro: intro });
+      const r = await createProject({ title: title || `Sourate ${surah.id}`, mode, country, surah: surah.id, verses, bismillahIntro: intro, ...(sourceKey ? { translationSourceKey: sourceKey } : {}) });
       if (r.ok) router.push(`/editor/${r.data.id}`);
       else setError(r.error);
     });
@@ -126,9 +134,14 @@ export function NewProjectWizard({ surahs, translations }: { surahs: Surah[]; tr
           </div>
           <p className="mt-3 text-sm text-steel">
             Marque : Al-Huda International {country === 'FR' ? 'France' : country === 'UK' ? 'UK' : 'Sweden'}
-            {mode === 'full_verse' && ` · traduction : ${translations[country] ?? 'non disponible'}`}
+            {mode === 'full_verse' && countryOptions.length <= 1 && ` · traduction : ${chosen ? (chosen.translator ?? chosen.name) : 'non disponible'}`}
             {country !== 'FR' && ' · QR code : en attente du fichier officiel'}
           </p>
+          {mode === 'full_verse' && countryOptions.length > 1 && (
+            <div className="mt-4">
+              <TranslationPicker legend="Traducteur" options={countryOptions} value={chosen?.key ?? null} onChange={(k) => setSourceChoice((c) => ({ ...c, [country]: k }))} />
+            </div>
+          )}
           {fullVerseUnavailable && <p role="alert" className="mt-2 text-sm text-amber">Aucune traduction importée pour ce pays.</p>}
         </Step>
 

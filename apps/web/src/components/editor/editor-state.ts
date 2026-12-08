@@ -9,6 +9,7 @@ import {
   suggestEvenBoundaries,
   suggestPageSizes,
   verseItem,
+  withTranslationSource,
   type Background,
   type BismillahStyle,
   type BoxStyle,
@@ -49,7 +50,9 @@ export type EditorAction =
   | { type: 'evenTiming' }
   | { type: 'audio'; audio: RenderDocument['audio'] }
   | { type: 'background'; background: Background }
-  | { type: 'replace'; doc: RenderDocument };
+  | { type: 'replace'; doc: RenderDocument }
+  /** full-verse: another translator's verbatim texts (from the server); only item.translation + key change */
+  | { type: 'translationSource'; key: string; translations: Record<number, string> };
 
 const MIN_SCENE_FRAMES = 6;
 
@@ -98,6 +101,9 @@ export function editorReducer(doc: RenderDocument, a: EditorAction): RenderDocum
   switch (a.type) {
     case 'replace':
       return a.doc;
+    case 'translationSource':
+      // throws (no fallback) if a verse of the document has no text in the new source
+      return withTranslationSource(doc, a.key, new Map(Object.entries(a.translations).map(([v, t]) => [Number(v), t])));
     case 'boxStyle':
       return { ...doc, boxStyle: { ...doc.boxStyle, ...a.patch } };
     case 'fullVerseStyle':

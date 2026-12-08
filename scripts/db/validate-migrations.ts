@@ -120,6 +120,35 @@ check("upload to someone else's folder refused", upOther instanceof Error);
 const upExport = await as('authenticated', A, () => db.query(`insert into storage.objects (bucket_id, name) values ('exports', '${A}/x.mp4')`));
 check('users cannot write exports (worker only)', upExport instanceof Error);
 
+// ── several verse translations per language (20261208000100) ──
+await db.exec(`
+  insert into public.content_sources (kind, name, language_code, provider, provider_resource_id, source_key) values
+    ('verse_translation', 'Bernström', 'sv', 'tanzil', 'sv.bernstrom', 'tanzil:sv.bernstrom'),
+    ('verse_translation', 'Wennerström', 'sv', 'ssfu', 'sv.wennerstrom', 'ssfu:sv.wennerstrom');
+  update public.content_sources set availability = 'restricted' where source_key = 'ssfu:sv.wennerstrom';
+  insert into public.verses (surah_id, verse_number, word_count) values (1, 2, 4);
+  insert into public.verse_translations select 1, 1, id, 'public text', repeat('c', 64), '11111111-1111-1111-1111-111111111111' from public.content_sources where source_key = 'tanzil:sv.bernstrom';
+  insert into public.verse_translations select 1, 1, id, 'restricted text', repeat('d', 64), '11111111-1111-1111-1111-111111111111' from public.content_sources where source_key = 'ssfu:sv.wennerstrom';
+`);
+check('existing sources received a stable source_key', (await db.query<{ n: number }>(`select count(*)::int as n from public.content_sources where source_key is null`)).rows[0]?.n === 0);
+const dupKey = await db.query(`insert into public.content_sources (kind, name, language_code, provider, source_key) values ('verse_translation', 'x', 'sv', 'other', 'tanzil:sv.bernstrom')`).catch((e: Error) => e);
+check('source_key is unique', dupKey instanceof Error);
+const wrongKind = await db.query(`insert into public.verse_translations select 1, 2, 1, 'x', repeat('e', 64), '11111111-1111-1111-1111-111111111111'`).catch((e: Error) => e);
+check('verse_translations refuse a non verse-translation source', wrongKind instanceof Error);
+const restrictedForA = await as('authenticated', A, () => db.query<{ text: string }>(`select v.text from public.verse_translations v join public.content_sources s on s.id = v.source_id where s.language_code = 'sv' order by v.text`));
+check('restricted source text hidden from non-testers', !(restrictedForA instanceof Error) && restrictedForA.rows.map((r) => r.text).join('|') === 'public text', restrictedForA instanceof Error ? restrictedForA.message : restrictedForA.rows.map((r) => r.text).join('|'));
+await db.exec(`insert into public.content_source_testers (source_id, user_id) select id, '${A}' from public.content_sources where source_key = 'ssfu:sv.wennerstrom'`);
+const restrictedForTester = await as('authenticated', A, () => db.query<{ text: string }>(`select v.text from public.verse_translations v join public.content_sources s on s.id = v.source_id where s.language_code = 'sv' order by v.text`));
+check('restricted source text visible to allow-listed tester', !(restrictedForTester instanceof Error) && restrictedForTester.rows.length === 2);
+const restrictedForB = await as('authenticated', B, () => db.query(`select 1 from public.verse_translations v join public.content_sources s on s.id = v.source_id where s.source_key = 'ssfu:sv.wennerstrom'`));
+check('other users still cannot read it', !(restrictedForB instanceof Error) && restrictedForB.rows.length === 0);
+const optB = await as('authenticated', B, () => db.query<{ source_key: string; usable: boolean }>(`select source_key, usable from public.verse_translation_options where language_code = 'sv' order by source_key`));
+check('options view lists both, usable only when allowed', !(optB instanceof Error) && JSON.stringify(optB.rows) === JSON.stringify([{ source_key: 'ssfu:sv.wennerstrom', usable: false }, { source_key: 'tanzil:sv.bernstrom', usable: true }]), optB instanceof Error ? optB.message : JSON.stringify(optB.rows));
+const testersHidden = await as('authenticated', A, () => db.query('select * from public.content_source_testers'));
+check('allow-list hidden from users', testersHidden instanceof Error);
+const anonOptions = await as('anon', null, () => db.query('select * from public.verse_translation_options'));
+check('anon cannot list translation options', anonOptions instanceof Error);
+
 await db.close();
 console.log(failures ? `\n${failures} check(s) FAILED` : '\nall migration checks passed');
 process.exitCode = failures ? 1 : 0;
