@@ -1,9 +1,10 @@
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
-import { RenderDocumentSchema } from '@instantreels/core';
+import { RenderDocumentSchema, withCountryQr } from '@instantreels/core';
 import { EditorShell } from '@/components/editor/EditorShell';
 import { loadBismillahSvg, loadDemoDocument } from '@/lib/demo-project';
 import { listTranslationOptions, type TranslationOption } from '@/lib/content';
+import { BUNDLED_QR } from '@/lib/new-document';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 export const metadata: Metadata = { title: 'Éditeur' };
@@ -34,5 +35,8 @@ export default async function EditorPage({ params }: { params: Promise<{ project
   const surahName = (p as unknown as { surahs: { name_transliterated: string | null } | null }).surahs?.name_transliterated ?? `Sourate ${parsed.data.surah}`;
   // translator choice is offered for full-verse projects only (word-by-word keeps the workbook translation)
   const translationOptions: TranslationOption[] = parsed.data.mode === 'full_verse' ? await listTranslationOptions(sb, parsed.data.country).catch(() => []) : [];
-  return <EditorShell project={{ id: p.id as string, title: p.title as string, version: p.document_version as number }} initialDoc={parsed.data} bismillahSvg={bismillahSvg} surahName={surahName} translationOptions={translationOptions} />;
+  // projects created before their country's official QR code existed receive it now (default size/position);
+  // the editor saves it right away so preview, saved document and exports stay identical
+  const doc = withCountryQr(parsed.data, BUNDLED_QR[parsed.data.country]);
+  return <EditorShell project={{ id: p.id as string, title: p.title as string, version: p.document_version as number }} initialDoc={doc} initiallyDirty={doc !== parsed.data} bismillahSvg={bismillahSvg} surahName={surahName} translationOptions={translationOptions} />;
 }

@@ -60,3 +60,27 @@ describe('translation source switching', () => {
     assert.throws(() => withTranslationSource(d, 'ssfu:sv.wennerstrom-2023', new Map([[1, 'x'], [2, ''], [3, 'y']])), /missing/);
   });
 });
+
+describe('country QR code', () => {
+  it('is added to documents created without one, keeping every other branding setting', async () => {
+    const { withCountryQr } = await import('./render-document.ts');
+    const d = doc({ branding: { ...defaultBranding('Al-Huda International Sweden', null), labelColor: '#ffd493', labelSize: 30 } });
+    assert.equal(d.branding.qr, null);
+    const up = withCountryQr(d, 'bundled://qr/se.jpg');
+    assert.deepEqual(up.branding.qr, { visible: true, src: 'bundled://qr/se.jpg', size: 150, centerX: 540, bottom: 132 });
+    assert.equal(up.branding.labelColor, '#ffd493');
+    assert.equal(up.branding.labelSize, 30);
+    assert.equal(JSON.stringify({ ...up, branding: null }), JSON.stringify({ ...d, branding: null }));
+    assert.ok(RenderDocumentSchema.safeParse(up).success);
+  });
+
+  it('never overrides an existing (hidden or customized) QR, and is independent of the translator', async () => {
+    const { withCountryQr } = await import('./render-document.ts');
+    const custom = doc({ branding: { ...defaultBranding('Al-Huda International Sweden', 'bundled://qr/se.jpg'), qr: { visible: false, src: 'bundled://qr/se.jpg', size: 200, centerX: 800, bottom: 300 } } });
+    assert.equal(withCountryQr(custom, 'bundled://qr/se.jpg'), custom);
+    const plain = doc();
+    assert.equal(withCountryQr(plain, null), plain); // no QR for the country (UK): unchanged
+    const switched = withTranslationSource(custom, 'ssfu:sv.wennerstrom-2023', new Map([[1, 'x'], [2, 'y'], [3, 'z']]));
+    assert.deepEqual(switched.branding, custom.branding);
+  });
+});

@@ -5,6 +5,7 @@ import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 
 const BUNDLED_WEB: Record<string, string> = {
   'bundled://qr/fr.jpg': '/branding/qr/fr.jpg',
+  'bundled://qr/se.jpg': '/branding/qr/se.jpg',
   'bundled://bismillah.svg': '/branding/bismillah.svg',
 };
 

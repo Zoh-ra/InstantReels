@@ -20,7 +20,8 @@ import {
   type WordByWordVerse,
 } from '@instantreels/core';
 
-export const BUNDLED_QR: Partial<Record<CountryCode, string>> = { FR: 'bundled://qr/fr.jpg' };
+/** Official QR code per country (depends on the country only — never on the translator). UK: not supplied yet. */
+export const BUNDLED_QR: Partial<Record<CountryCode, string>> = { FR: 'bundled://qr/fr.jpg', SE: 'bundled://qr/se.jpg' };
 
 /** Initial durations before any audio: intro 4 s, ~3 s per word scene, length-based for full verses. */
 function initialDurations(drafts: SceneDraft[], fps: number): number[] {

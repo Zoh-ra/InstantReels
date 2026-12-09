@@ -276,6 +276,16 @@ export const INSTITUTION_LABELS: Record<CountryCode, string> = {
 };
 
 /** Footer: small QR above a label at the very bottom. */
+/**
+ * Documents created while their country had no official QR code have `branding.qr === null`.
+ * Once the country's QR exists, it is added with the default size and position; every other
+ * branding setting is kept. A QR the user has hidden (visible: false) or customized is never touched.
+ */
+export function withCountryQr(doc: RenderDocument, qrSrc: string | null | undefined): RenderDocument {
+  if (!qrSrc || doc.branding.qr !== null) return doc;
+  return { ...doc, branding: { ...doc.branding, qr: defaultBranding(doc.branding.label, qrSrc).qr } };
+}
+
 export function defaultBranding(label: string, qrSrc: string | null): Branding {
   return {
     label,

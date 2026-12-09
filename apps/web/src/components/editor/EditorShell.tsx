@@ -30,10 +30,10 @@ export interface EditorProject {
   version: number;
 }
 
-export function EditorShell({ project, initialDoc, bismillahSvg, surahName, translationOptions = [] }: { project: EditorProject | null; initialDoc: RenderDocument; bismillahSvg: string; surahName: string; translationOptions?: TranslationOption[] }) {
+export function EditorShell({ project, initialDoc, initiallyDirty = false, bismillahSvg, surahName, translationOptions = [] }: { project: EditorProject | null; initialDoc: RenderDocument; initiallyDirty?: boolean; bismillahSvg: string; surahName: string; translationOptions?: TranslationOption[] }) {
   const [doc, rawDispatch] = useReducer(editorReducer, initialDoc);
   const [title, setTitle] = useState(project?.title ?? 'Démo — Al-Fâtiha');
-  const [save, setSave] = useState<SaveState>(project ? 'saved' : 'local');
+  const [save, setSave] = useState<SaveState>(project ? (initiallyDirty ? 'dirty' : 'saved') : 'local');
   const [saveError, setSaveError] = useState<string | null>(null);
   const [overflow, setOverflow] = useState(false);
   const [layoutIssues, setLayoutIssues] = useState<LayoutIssue[]>([]);
@@ -88,7 +88,7 @@ export function EditorShell({ project, initialDoc, bismillahSvg, surahName, tran
   useEffect(() => {
     if (first.current) {
       first.current = false;
-      return;
+      if (!initiallyDirty) return; // an upgraded document (e.g. country QR added) is saved right away
     }
     if (!project || save !== 'dirty') return;
     const t = setTimeout(() => void doSave(), 1500);

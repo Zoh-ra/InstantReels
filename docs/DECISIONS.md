@@ -54,7 +54,7 @@ Owner approved the open-source Playwright + FFmpeg pipeline as a proof of concep
 `۞` (Rub el Hizb) and `۩` (Sajdah) are preserved and displayed, attached to their word exactly as in the source; the KFGQPC font positions them. Pagination never separates a symbol from its word.
 
 ## D-09 QR codes — Decided
-Initial implementation uses the supplied France QR image (payload `https://qr.codes/FGWXbJ`, ECC H). The `qr_assets` model supports two kinds: uploaded image or QR **generated from a target URL** (open-source generator, ECC H, ≥ 4-module quiet zone). Replacing a dynamic link with a permanent URL = changing one record; existing projects reference the country profile, not the image. UK/SE remain placeholders until real assets are supplied.
+Initial implementation uses the supplied France QR image (payload `https://qr.codes/FGWXbJ`, ECC H). The `qr_assets` model supports two kinds: uploaded image or QR **generated from a target URL** (open-source generator, ECC H, ≥ 4-module quiet zone). Replacing a dynamic link with a permanent URL = changing one record; existing projects reference the country profile, not the image. UK remains a placeholder until its asset is supplied; Sweden: see D-26.
 
 ## D-12 Node.js version — Open (recommend Node 22 LTS)
 Local Node is 20.11.1: Next.js 16 works (≥ 20.9) but Vitest 5 / Vite 8 need Node ≥ 22.12, and **Tailwind ≥ 4.3.4 needs `require(esm)` (Node ≥ 20.19)**. Workarounds in place: tests use `node:test` + tsx; Tailwind is pinned to **4.3.3**. After upgrading to Node 22 LTS: move to Tailwind 4.3.5+ and Vitest.
@@ -108,6 +108,11 @@ A full-verse document may name its translation with `translationSourceKey` (stab
 
 ## D-25 Mobile / tablet editor layout — Implemented (2026-12-08)
 Below `lg`, the preview was sticky inside the same scrolling column as the panels: sections (and focused controls) slid underneath it. Now the preview + transport form a fixed zone and the panels scroll in their own container (`#mobile-panels`); the preview can be reduced (`aria-expanded`) to give the panels more room. Hidden file inputs are out of the tab order (the visible buttons open them). Verified by `scripts/qa/mobile-panels-check.ts` (every control of every panel at 360, 390, 768, 834 px + desktop).
+
+## D-26 Sweden QR code — Implemented (2026-12-08)
+Official image supplied by the owner, stored unmodified as `assets/branding/qr/se.jpg` (sha256 `733c4ce6…3180206`, 444×444 JPEG), served exactly like France (`bundled://qr/se.jpg`, web copy by `sync-web-assets`). Decoded payload: `https://whatsapp.com/channel/0029Vb9AsB7A89MdW56vG32Y` (QR version 4, **error correction M** read from the format information, central WhatsApp logo, quiet zone < 1 module in the image — the white frame of the branding layer provides the rest). Migration `20261208000200_sweden_qr.sql` makes `qr_assets` SE active with that payload, so every Swedish export is checked by the worker (QR decoded on real frames and at 720×1280 phone scale).
+- The QR depends on the **country** only (`BUNDLED_QR[country]`); the translator choice never touches `branding`.
+- Swedish projects created before the QR existed (`branding.qr = null`) receive it on opening with the default size/position (`withCountryQr`) and are saved at once, so preview, document and exports match; a hidden or customized QR is never overridden. UK stays a placeholder; France unchanged.
 
 ## D-10 Authentication — Recommended
 Supabase Auth (e-mail magic link); projects, audio and exports are private.

@@ -10,10 +10,12 @@ const ROOT = resolve(import.meta.dirname, '../../../..');
 /** Repository assets addressable from documents as bundled://… (or their web paths). */
 const BUNDLED: Record<string, string> = {
   'qr/fr.jpg': 'assets/branding/qr/fr.jpg',
+  'qr/se.jpg': 'assets/branding/qr/se.jpg',
   'bismillah.svg': 'assets/branding/bismillah/bismillah.svg',
 };
 const WEB_PATHS: Record<string, string> = {
   '/branding/qr/fr.jpg': 'qr/fr.jpg',
+  '/branding/qr/se.jpg': 'qr/se.jpg',
   '/branding/bismillah.svg': 'bismillah.svg',
 };
 

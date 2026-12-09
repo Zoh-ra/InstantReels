@@ -10,6 +10,7 @@ const copies = [
   ...readdirSync(join(root, 'assets/fonts')).filter((f) => /\.(ttf|otf)$/.test(f)).map((f) => [join('assets/fonts', f), join('fonts', f)]),
   ['assets/branding/bismillah/bismillah.svg', 'branding/bismillah.svg'],
   ['assets/branding/qr/fr.jpg', 'branding/qr/fr.jpg'],
+  ['assets/branding/qr/se.jpg', 'branding/qr/se.jpg'],
 ];
 for (const [from, to] of copies) {
   mkdirSync(dirname(join(pub, to)), { recursive: true });

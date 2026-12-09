@@ -135,7 +135,7 @@ export function NewProjectWizard({ surahs, translations }: { surahs: Surah[]; tr
           <p className="mt-3 text-sm text-steel">
             Marque : Al-Huda International {country === 'FR' ? 'France' : country === 'UK' ? 'UK' : 'Sweden'}
             {mode === 'full_verse' && countryOptions.length <= 1 && ` · traduction : ${chosen ? (chosen.translator ?? chosen.name) : 'non disponible'}`}
-            {country !== 'FR' && ' · QR code : en attente du fichier officiel'}
+            {country === 'UK' && ' · QR code : en attente du fichier officiel'}
           </p>
           {mode === 'full_verse' && countryOptions.length > 1 && (
             <div className="mt-4">

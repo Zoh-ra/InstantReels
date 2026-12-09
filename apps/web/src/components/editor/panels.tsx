@@ -242,7 +242,7 @@ export function BrandPanel({ doc, dispatch }: PanelProps) {
             <SliderField id="qr-bottom" label="Distance du QR au bas" value={br.qr.bottom} min={100} max={420} onChange={(v) => dispatch({ type: 'qr', patch: { bottom: v } })} />
           </>
         ) : (
-          <p className="text-xs text-steel">Aucun QR code fourni pour ce pays (UK/SE : en attente des fichiers officiels).</p>
+          <p className="text-xs text-steel">Aucun QR code fourni pour ce pays (UK : en attente du fichier officiel).</p>
         )}
         <p className="text-xs text-steel">L’export vérifie l’absence de chevauchement et la lisibilité du QR.</p>
       </Section>

@@ -26,6 +26,7 @@ Pagination fixtures: verses with 1, 4, 5, 7 words and 2:282 (128 words); manual 
 | `npx tsx scripts/db/check-source-access-live.ts` | live RLS (rolled back): testers read 6,236 rows, other accounts 0, anon denied |
 | `python -I scripts/translations/verify_sv_wennerstrom_pdf.py --pdf … --verses … --out …` | imported text (exported from Supabase) vs the original PDF: verbatim order, boundaries, footnotes, hyphenation, characters |
 | `npx tsx scripts/qa/mobile-panels-check.ts [baseUrl]` | editor on 360/390 px phones, 768/834 px tablets, desktop: every control of every panel visible and never under the preview; preview collapse |
+| `npx tsx scripts/qa/sweden-qr.ts [baseUrl] [--skip-4k]` | Sweden QR: asset hash + payload, wizard, preview decode, size/position/visibility, translator switch, reload, duplicate, existing projects (copies), 1080p/4K exports decoded from extracted frames, FR/UK unchanged |
 | `npx tsx scripts/qa/swedish-translations.ts [baseUrl] [--skip-4k]` | real app + worker: selector, creation with each translator, switch, persistence, duplicate, overflow, snapshot isolation, 1080p/4K exports, failure + retry, legacy documents, FR/UK regression, restricted refusal, mobile |
 
 ## Web app checks (Phase 1)
